@@ -1,6 +1,5 @@
 package com.oc.pgintegration.driver;
 
-// OpenComputers API
 import li.cil.oc.api.Network;
 import li.cil.oc.api.driver.NamedBlock;
 import li.cil.oc.api.machine.Arguments;
@@ -14,18 +13,14 @@ import li.cil.oc.api.network.Visibility;
 import li.cil.oc.api.prefab.AbstractManagedEnvironment;
 import li.cil.oc.api.prefab.DriverSidedBlockEntity;
 
-// Minecraft API
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 
-// Power Grid API
 import org.patryk3211.powergrid.electricity.electricswitch.HvBreakerBlockEntity;
+import org.patryk3211.powergrid.electricity.sim.SwitchedWire;
 
-// Integration Mixins
 import com.oc.pgintegration.mixin.HvBreakerAccessor;
-
-// Integration API
 import com.oc.pgintegration.api.BreakerControl;
 import com.oc.pgintegration.api.BreakerEvents;
 
@@ -74,7 +69,7 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             return 10;
         }
 
-        // Subscribe when this environment joins a network.
+        // Register the native breaker event listener.
         @Override
         public void onConnect(Node node) {
             super.onConnect(node);
@@ -84,7 +79,6 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             }
         }
 
-        // Unsubscribe when this environment leaves its network.
         @Override
         public void onDisconnect(Node node) {
             super.onDisconnect(node);
@@ -94,13 +88,12 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             }
         }
 
-        // Resolves the publicly accessible component node.
+        // Locate the publicly visible OC component.
         private Node getPublicNode() {
             if (node().network() == null) {
                 return null;
             }
 
-            // Find the compound component wrapping this environment.
             for (Node neighbor : node().neighbors()) {
                 if (neighbor instanceof Component component
                         && component.name().equals("pg_breaker")) {
@@ -111,7 +104,7 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             return node();
         }
 
-        // Delivers signals using the public component address.
+        // Deliver events to computers that can access this breaker.
         private void sendSignal(String name, Object... args) {
             Node source = getPublicNode();
 
@@ -119,78 +112,76 @@ public class BreakerDriver extends DriverSidedBlockEntity {
                 return;
             }
 
-            // Prepend the component address.
             Object[] payload = new Object[args.length + 1];
-
             payload[0] = source.address();
 
-            System.arraycopy(
-                    args, 0,
-                    payload, 1,
-                    args.length
-            );
+            System.arraycopy(args, 0, payload, 1, args.length);
 
-            // Notify computers with access to this component.
             for (Node reachable : source.reachableNodes()) {
                 if (reachable.host() instanceof Machine machine
                         && machine.components().containsKey(source.address())) {
-
                     machine.signal(name, payload);
                 }
             }
         }
 
-        // Native electrical state change event.
+        // Native breaker events.
+
         @Override
         public void onStateChanged(boolean closed) {
             sendSignal("pg_breaker_state", closed);
         }
 
-        // Native mechanical charging completion event.
         @Override
         public void onCharged() {
             sendSignal("pg_breaker_charged");
         }
 
-        // Native automatic overcurrent trip event.
         @Override
         public void onTrip() {
             sendSignal("pg_breaker_trip");
         }
 
-        // Returns the electrical switching state.
+        // Lua callbacks.
+
         @Callback(doc = "function():boolean -- Returns whether the breaker is closed.")
         public Object[] isClosed(Context context, Arguments args) {
-            return new Object[]{
-                accessor.cpgoc$getState()
-            };
+            return new Object[]{accessor.cpgoc$getState()};
         }
 
-        // Returns whether the mechanical spring is fully charged.
         @Callback(doc = "function():boolean -- Returns whether the spring is fully charged.")
         public Object[] isCharged(Context context, Arguments args) {
-            return new Object[]{
-                accessor.cpgoc$getCharge().getValue() == 1.0f
-            };
+            return new Object[]{accessor.cpgoc$getCharge().getValue() == 1.0f};
         }
 
-        // Returns the mechanical spring charge from 0 to 1.
         @Callback(doc = "function():number -- Returns the spring charge from 0 to 1.")
         public Object[] getCharge(Context context, Arguments args) {
-            return new Object[]{
-                accessor.cpgoc$getCharge().getValue()
-            };
+            return new Object[]{accessor.cpgoc$getCharge().getValue()};
         }
 
-        // Returns the configured overcurrent trip threshold.
         @Callback(doc = "function():number -- Returns the trip current in amperes. Zero disables tripping.")
         public Object[] getTripCurrent(Context context, Arguments args) {
-            return new Object[]{
-                accessor.cpgoc$getSetting().getValue()
-            };
+            return new Object[]{accessor.cpgoc$getSetting().getValue()};
         }
 
-        // Opens the breaker.
+        @Callback(doc = "function():number -- Returns current through the breaker in amperes.")
+        public Object[] getCurrent(Context context, Arguments args) {
+
+            // Open contacts carry no current.
+            if (!accessor.cpgoc$getState()) {
+                return new Object[]{0.0};
+            }
+
+            SwitchedWire wire = accessor.cpgoc$getWire();
+
+            // Do not report zero when a valid measurement is unavailable.
+            if (wire == null || !wire.isConverged()) {
+                return new Object[]{null, "Electrical simulation unavailable"};
+            }
+
+            return new Object[]{Math.abs(wire.current())};
+        }
+
         @Callback(doc = "function():boolean -- Opens the breaker.")
         public Object[] open(Context context, Arguments args) {
             return new Object[]{
@@ -198,7 +189,6 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             };
         }
 
-        // Closes the breaker if fully charged.
         @Callback(doc = "function():boolean -- Closes the breaker if fully charged.")
         public Object[] close(Context context, Arguments args) {
             return new Object[]{
