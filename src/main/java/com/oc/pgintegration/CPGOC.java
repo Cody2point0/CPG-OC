@@ -17,6 +17,7 @@ import com.oc.pgintegration.driver.AmmeterDriver;
 import com.oc.pgintegration.driver.VoltmeterDriver;
 import com.oc.pgintegration.driver.WattmeterDriver;
 import com.oc.pgintegration.driver.ThermometerDriver;
+import com.oc.pgintegration.driver.BreakerDriver;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(CPGOC.MODID)
@@ -37,14 +38,19 @@ public class CPGOC {
      */
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            // gauges
             Driver.add(new AmmeterDriver());
             LOGGER.info("Registered Power Grid ammeter driver.");
             Driver.add(new VoltmeterDriver());
             LOGGER.info("Registered Power Grid voltmeter driver.");
             Driver.add(new WattmeterDriver());
             LOGGER.info("Registered Power Grid wattmeter driver.");
-            Driver.add(new ThermometerDriver());
+            Driver.add(new ThermometerDriver());                                // that other one
             LOGGER.info("Registered Power Grid thermometer driver.");
+
+            // actual shit!
+            Driver.add(new BreakerDriver());
+            LOGGER.info("Registered Power Grid breaker driver.");
         });
     }
 }

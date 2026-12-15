@@ -2,7 +2,10 @@
   "required": true,
   "package": "com.oc.pgintegration.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "HvBreakerAccessor",
+    "HvBreakerControlMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   },
