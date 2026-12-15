@@ -1,0 +1,12 @@
+Create: Powergrid OpenComputers: Rebooted Integration
+Copyright 2026 Cody Phillips
+
+Licensed under the Apache License, Version 2.0.
+
+This project incorporates adapted breaker control logic from
+Create: Power Grid.
+
+Copyright 2025-2026 patryk3211
+
+The adapted code is licensed under the Apache License, Version 2.0.
+See LICENSE for the full license terms.

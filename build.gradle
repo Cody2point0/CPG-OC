@@ -176,3 +176,12 @@ idea {
         downloadJavadoc = true
     }
 }
+// Include licensing and attribution in the distributable JAR.
+tasks.named('jar', Jar).configure {
+    from(project.file('LICENSE')) {
+        into 'META-INF'
+    }
+    from(project.file('NOTICE')) {
+        into 'META-INF'
+    }
+}

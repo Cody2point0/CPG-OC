@@ -1,3 +1,14 @@
+/*
+ * Copyright 2026 Cody Phillips
+ *
+ * Portions adapted from Create: Power Grid.
+ * Copyright 2025-2026 patryk3211
+ *
+ * Modified to support remote breaker operation through
+ * OpenComputers: Rebooted while preserving native breaker mechanics.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
 package com.oc.pgintegration.mixin;
 
 // Mixin API
