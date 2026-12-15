@@ -18,6 +18,7 @@ import com.oc.pgintegration.driver.VoltmeterDriver;
 import com.oc.pgintegration.driver.WattmeterDriver;
 import com.oc.pgintegration.driver.ThermometerDriver;
 import com.oc.pgintegration.driver.BreakerDriver;
+import com.oc.pgintegration.driver.EnergyMeterDriver;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(CPGOC.MODID)
@@ -51,6 +52,8 @@ public class CPGOC {
             // actual shit!
             Driver.add(new BreakerDriver());
             LOGGER.info("Registered Power Grid breaker driver.");
+            Driver.add(new EnergyMeterDriver());
+            LOGGER.info("Registered Power Grid energy meter driver.");
         });
     }
 }
