@@ -25,8 +25,9 @@ import org.patryk3211.powergrid.electricity.electricswitch.HvBreakerBlockEntity;
 // Integration Mixins
 import com.oc.pgintegration.mixin.HvBreakerAccessor;
 
-// ze apiii
+// Integration API
 import com.oc.pgintegration.api.BreakerControl;
+import com.oc.pgintegration.api.BreakerEvents;
 
 public class BreakerDriver extends DriverSidedBlockEntity {
 
@@ -47,22 +48,16 @@ public class BreakerDriver extends DriverSidedBlockEntity {
     }
 
     public static class Environment extends AbstractManagedEnvironment
-            implements NamedBlock {
+            implements NamedBlock, BreakerEvents.Listener {
 
         private final HvBreakerBlockEntity breaker;
         private final HvBreakerAccessor accessor;
-
-        // Previous values used to detect transitions.
-        private boolean previousClosed;
-        private boolean previousCharged;
+        private final BreakerEvents events;
 
         public Environment(HvBreakerBlockEntity breaker) {
             this.breaker = breaker;
             this.accessor = (HvBreakerAccessor) breaker;
-
-            this.previousClosed = accessor.cpgoc$getState();
-            this.previousCharged =
-                    accessor.cpgoc$getCharge().getValue() == 1.0f;
+            this.events = (BreakerEvents) breaker;
 
             setNode(Network.newNode(this, Visibility.Network)
                     .withComponent("pg_breaker")
@@ -79,9 +74,24 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             return 10;
         }
 
+        // Subscribe when this environment joins a network.
         @Override
-        public boolean canUpdate() {
-            return true;
+        public void onConnect(Node node) {
+            super.onConnect(node);
+
+            if (node == node()) {
+                events.cpgoc$addListener(this);
+            }
+        }
+
+        // Unsubscribe when this environment leaves its network.
+        @Override
+        public void onDisconnect(Node node) {
+            super.onDisconnect(node);
+
+            if (node == node()) {
+                events.cpgoc$removeListener(this);
+            }
         }
 
         // Resolves the publicly accessible component node.
@@ -98,7 +108,6 @@ public class BreakerDriver extends DriverSidedBlockEntity {
                 }
             }
 
-            // Support environments connected without a wrapper.
             return node();
         }
 
@@ -110,7 +119,7 @@ public class BreakerDriver extends DriverSidedBlockEntity {
                 return;
             }
 
-            // Prepend the public component address.
+            // Prepend the component address.
             Object[] payload = new Object[args.length + 1];
 
             payload[0] = source.address();
@@ -131,38 +140,30 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             }
         }
 
-        // Detects breaker state and spring charge transitions.
+        // Native electrical state change event.
         @Override
-        public void update() {
+        public void onStateChanged(boolean closed) {
+            sendSignal("pg_breaker_state", closed);
+        }
 
-            if (breaker.isRemoved()
-                    || breaker.getLevel() == null
-                    || breaker.getLevel().isClientSide) {
-                return;
-            }
+        // Native mechanical charging completion event.
+        @Override
+        public void onCharged() {
+            sendSignal("pg_breaker_charged");
+        }
 
-            boolean closed = accessor.cpgoc$getState();
-            boolean charged =
-                    accessor.cpgoc$getCharge().getValue() == 1.0f;
-
-            // Detect opening or closing.
-            if (closed != previousClosed) {
-                sendSignal("pg_breaker_state", closed);
-            }
-
-            // Detect completion of mechanical charging.
-            if (charged && !previousCharged && !closed) {
-                sendSignal("pg_breaker_charged");
-            }
-
-            previousClosed = closed;
-            previousCharged = charged;
+        // Native automatic overcurrent trip event.
+        @Override
+        public void onTrip() {
+            sendSignal("pg_breaker_trip");
         }
 
         // Returns the electrical switching state.
         @Callback(doc = "function():boolean -- Returns whether the breaker is closed.")
         public Object[] isClosed(Context context, Arguments args) {
-            return new Object[]{accessor.cpgoc$getState()};
+            return new Object[]{
+                accessor.cpgoc$getState()
+            };
         }
 
         // Returns whether the mechanical spring is fully charged.

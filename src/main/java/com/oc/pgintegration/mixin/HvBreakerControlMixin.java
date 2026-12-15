@@ -20,13 +20,13 @@ import org.patryk3211.powergrid.kinetics.base.ElectricKineticBlockEntity;
 
 // Integration API
 import com.oc.pgintegration.api.BreakerControl;
+import com.oc.pgintegration.api.BreakerEvents;
 
 @Mixin(value = HvBreakerBlockEntity.class, remap = false)
 public abstract class HvBreakerControlMixin
         extends ElectricKineticBlockEntity
         implements BreakerControl {
 
-    // References to existing Power Grid fields.
     @Shadow
     protected boolean state;
 
@@ -37,29 +37,32 @@ public abstract class HvBreakerControlMixin
     private SwitchedWire wire;
 
     protected HvBreakerControlMixin(
-            BlockEntityType<?> type, BlockPos pos, BlockState state) {
+            BlockEntityType<?> type,
+            BlockPos pos,
+            BlockState state) {
+
         super(type, pos, state);
     }
 
     @Override
     public boolean cpgoc$setClosed(boolean closed) {
 
-        // Only allow switching on the server.
+        // Only permit switching on the logical server.
         if (level == null || level.isClientSide || isRemoved()) {
             return false;
         }
 
-        // Already in the requested state.
+        // No switching or event necessary if already in the requested state.
         if (state == closed) {
             return true;
         }
 
-        // Closing requires a fully charged spring.
+        // Closing requires a fully charged mechanical spring.
         if (closed && charge.getValue() != 1.0f) {
             return false;
         }
 
-        // Update the breaker state.
+        // Change the native breaker state.
         state = closed;
 
         // Update the electrical simulation.
@@ -69,10 +72,10 @@ public abstract class HvBreakerControlMixin
             electricBehaviour.rebuildCircuit(false);
         }
 
-        // Preserve native mechanical charge behavior.
+        // Update mechanical spring charge.
         charge.setValueNoUpdate(state ? 1.0 : 0.0);
 
-        // Play the appropriate native switching sound.
+        // Play the native switching sound.
         if (state) {
             ModdedSoundEvents.BREAKER_ON.playOnServer(
                     level, worldPosition);
@@ -81,8 +84,11 @@ public abstract class HvBreakerControlMixin
                     level, worldPosition);
         }
 
-        // Synchronize the updated block entity.
+        // Synchronize the block entity.
         notifyUpdate();
+
+        // Dispatch the completed switching event.
+        ((BreakerEvents) this).cpgoc$emitStateChanged(state);
 
         return true;
     }
