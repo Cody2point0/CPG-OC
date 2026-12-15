@@ -7,6 +7,7 @@ import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 
 // driver adders i think
 import li.cil.oc.api.Driver;
@@ -19,6 +20,7 @@ import com.oc.pgintegration.driver.WattmeterDriver;
 import com.oc.pgintegration.driver.ThermometerDriver;
 import com.oc.pgintegration.driver.BreakerDriver;
 import com.oc.pgintegration.driver.EnergyMeterDriver;
+import com.oc.pgintegration.driver.BatteryDriver;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(CPGOC.MODID)
@@ -54,6 +56,16 @@ public class CPGOC {
             LOGGER.info("Registered Power Grid breaker driver.");
             Driver.add(new EnergyMeterDriver());
             LOGGER.info("Registered Power Grid energy meter driver.");
+
+            // BATTERIESSSSSSSSS
+            Driver.add(new BatteryDriver());
+            LOGGER.info("Registered Power Grid battery driver.");
+
+            if (ModList.get().isLoaded("powergrid_batteries")) {
+                LOGGER.info("More PG Batteries detected. Extended battery support enabled.");
+            } else {
+                LOGGER.info("More PG Batteries not installed. Using native battery support.");
+            }
         });
     }
 }
