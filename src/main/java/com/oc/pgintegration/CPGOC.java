@@ -16,6 +16,7 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent; // fuck my life i 
 import com.oc.pgintegration.driver.AmmeterDriver;
 import com.oc.pgintegration.driver.VoltmeterDriver;
 import com.oc.pgintegration.driver.WattmeterDriver;
+import com.oc.pgintegration.driver.ThermometerDriver;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(CPGOC.MODID)
@@ -42,6 +43,8 @@ public class CPGOC {
             LOGGER.info("Registered Power Grid voltmeter driver.");
             Driver.add(new WattmeterDriver());
             LOGGER.info("Registered Power Grid wattmeter driver.");
+            Driver.add(new ThermometerDriver());
+            LOGGER.info("Registered Power Grid thermometer driver.");
         });
     }
 }
