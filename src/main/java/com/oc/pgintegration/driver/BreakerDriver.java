@@ -69,7 +69,7 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             return 10;
         }
 
-        // Register the native breaker event listener.
+        // Register the event listener when connected.
         @Override
         public void onConnect(Node node) {
             super.onConnect(node);
@@ -79,6 +79,7 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             }
         }
 
+        // Remove the event listener when disconnected.
         @Override
         public void onDisconnect(Node node) {
             super.onDisconnect(node);
@@ -88,7 +89,7 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             }
         }
 
-        // Locate the publicly visible OC component.
+        // Locate the publicly visible component node.
         private Node getPublicNode() {
             if (node().network() == null) {
                 return null;
@@ -104,7 +105,7 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             return node();
         }
 
-        // Deliver events to computers that can access this breaker.
+        // Deliver events to computers with access to this component.
         private void sendSignal(String name, Object... args) {
             Node source = getPublicNode();
 
@@ -113,6 +114,7 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             }
 
             Object[] payload = new Object[args.length + 1];
+
             payload[0] = source.address();
 
             System.arraycopy(args, 0, payload, 1, args.length);
@@ -124,8 +126,6 @@ public class BreakerDriver extends DriverSidedBlockEntity {
                 }
             }
         }
-
-        // Native breaker events.
 
         @Override
         public void onStateChanged(boolean closed) {
@@ -142,46 +142,74 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             sendSignal("pg_breaker_trip");
         }
 
-        // Lua callbacks.
-
+        // Read the breaker contact state.
         @Callback(doc = "function():boolean -- Returns whether the breaker is closed.")
         public Object[] isClosed(Context context, Arguments args) {
             return new Object[]{accessor.cpgoc$getState()};
         }
 
+        // Determine whether the closing spring is fully charged.
         @Callback(doc = "function():boolean -- Returns whether the spring is fully charged.")
         public Object[] isCharged(Context context, Arguments args) {
-            return new Object[]{accessor.cpgoc$getCharge().getValue() == 1.0f};
+            return new Object[]{
+                accessor.cpgoc$getCharge().getValue() == 1.0f
+            };
         }
 
+        // Read the spring charge as a fraction.
         @Callback(doc = "function():number -- Returns the spring charge from 0 to 1.")
         public Object[] getCharge(Context context, Arguments args) {
             return new Object[]{accessor.cpgoc$getCharge().getValue()};
         }
 
+        // Read the configured overcurrent protection threshold.
         @Callback(doc = "function():number -- Returns the trip current in amperes. Zero disables tripping.")
         public Object[] getTripCurrent(Context context, Arguments args) {
             return new Object[]{accessor.cpgoc$getSetting().getValue()};
         }
 
+        // Configure the native overcurrent protection threshold.
+        @Callback(doc = "function(amps:number):number -- Sets the trip current from 0 to 100 A and returns the applied setting. Zero disables tripping.")
+        public Object[] setTripCurrent(Context context, Arguments args) {
+            double requested = args.checkDouble(0);
+
+            // Reject invalid or fractional settings.
+            if (!Double.isFinite(requested)
+                    || requested < 0
+                    || requested > 100
+                    || requested != Math.floor(requested)) {
+
+                return new Object[]{
+                    null, "Trip current must be an integer from 0 to 100 A"
+                };
+            }
+
+            // Use Create's native setter for persistence and synchronization.
+            accessor.cpgoc$getSetting().setValue((int) requested);
+
+            return new Object[]{accessor.cpgoc$getSetting().getValue()};
+        }
+
+        // Read the absolute current through the breaker.
         @Callback(doc = "function():number -- Returns current through the breaker in amperes.")
         public Object[] getCurrent(Context context, Arguments args) {
 
-            // Open contacts carry no current.
             if (!accessor.cpgoc$getState()) {
                 return new Object[]{0.0};
             }
 
             SwitchedWire wire = accessor.cpgoc$getWire();
 
-            // Do not report zero when a valid measurement is unavailable.
             if (wire == null || !wire.isConverged()) {
-                return new Object[]{null, "Electrical simulation unavailable"};
+                return new Object[]{
+                    null, "Electrical simulation unavailable"
+                };
             }
 
             return new Object[]{Math.abs(wire.current())};
         }
 
+        // Open the breaker regardless of spring charge.
         @Callback(doc = "function():boolean -- Opens the breaker.")
         public Object[] open(Context context, Arguments args) {
             return new Object[]{
@@ -189,6 +217,7 @@ public class BreakerDriver extends DriverSidedBlockEntity {
             };
         }
 
+        // Close the breaker only when fully charged.
         @Callback(doc = "function():boolean -- Closes the breaker if fully charged.")
         public Object[] close(Context context, Arguments args) {
             return new Object[]{
