@@ -70,3 +70,20 @@ config="${mod_id}.mixins.json"
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+# Create: Power Grid dependency.
+# Exact version required due to version-specific Mixin hooks.
+[[dependencies.${mod_id}]]
+modId = "powergrid"
+type = "required"
+versionRange = "[0.6.2]"
+ordering = "AFTER"
+side = "BOTH"
+
+# OpenComputers: Rebooted dependency.
+[[dependencies.${mod_id}]]
+modId = "opencomputers"
+type = "required"
+versionRange = "[1.9.5]"
+ordering = "AFTER"
+side = "BOTH"
